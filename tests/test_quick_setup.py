@@ -157,7 +157,7 @@ async def test_a_phantom_set_up_before_goes_with_one_reload(hass: HomeAssistant)
     reload.assert_called_once_with(entry.entry_id)
     late.assert_not_called()
     assert set(await coord._device_store.async_load()) == {"08"}  # not set up again
-    assert reg.async_get_device(identifiers={(DOMAIN, "52")}) is None
+    assert reg.async_get_device_by_identifier((DOMAIN, "52"), entry.entry_id) is None
 
 
 async def test_a_gateway_is_not_asked_for_its_identification_later(hass: HomeAssistant):

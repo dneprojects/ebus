@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.28
+
+- Device names in the logbook and repair issues are looked up per config entry (newer Home Assistant rejects the old lookup)
+
 ## 0.7.27
 
 - "Gesendete Telegramme pro Minute" is there right after a start (no longer unavailable until the device sends again)

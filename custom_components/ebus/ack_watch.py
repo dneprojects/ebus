@@ -176,7 +176,12 @@ class AckWatch:
     def _name(self, addr: int) -> str:
         """The device's name in Home Assistant (as the user named it)."""
         zz = slave_of(addr)
-        dev = dr.async_get(self.hass).async_get_device(identifiers={(DOMAIN, f"{zz:02x}")})
+        reg = dr.async_get(self.hass)
+        ident = (DOMAIN, f"{zz:02x}")
+        if hasattr(reg, "async_get_device_by_identifier"):  # identifiers per entry
+            dev = reg.async_get_device_by_identifier(ident, self.entry_id)
+        else:  # before Home Assistant 2026.8.x
+            dev = reg.async_get_device(identifiers={ident})
         if dev is not None:
             return dev.name_by_user or dev.name or f"{addr:#04x}"
         return f"{addr:#04x}"

@@ -207,7 +207,8 @@ class EbusCoordinator(DataUpdateCoordinator[EbusCache]):
             return False
         if self.engine is None or zz not in self.devices:
             return False  # the adapter, broadcasts
-        last = max(self.engine.heard.get(zz, 0.0), self._started)
+        heard = self.engine.heard.get(zz)
+        last = self._started if heard is None else max(heard, self._started)
         return time.monotonic() - last > max(_SILENT_AFTER, 3.0 * float(self._base_interval))
 
     def controls(self, platform: str) -> list[tuple[Value, str]]:
