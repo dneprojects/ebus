@@ -8,6 +8,7 @@ from typing import Final, cast
 
 from aioebus.catalog import ClimateZone
 from aioebus.codecs import has_numeric_value
+from aioebus.frame import is_master
 from aioebus.messages import MessageDef
 from aioebus.values import Value, closes_period, values_of
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
@@ -196,7 +197,7 @@ async def async_setup_entry(
     # last minute; added once it was seen sending, one registered before at once
     # (else it is unavailable after a start until the device sends again)
     senders = {(zz - 5) & 0xFF for zz in coordinator.devices
-               if registry.async_get_entity_id(
+               if is_master((zz - 5) & 0xFF) and registry.async_get_entity_id(
                    "sensor", DOMAIN, sent_uid(coordinator.uid_prefix, f"{zz:02x}")) is not None}
     if senders:
         async_add_entities(EbusSentSensor(coordinator, qq) for qq in senders)
@@ -205,8 +206,10 @@ async def async_setup_entry(
     def _add_sent_sensors() -> None:
         if coordinator.engine is None:
             return
+        # a master only (a garbled telegram can name a device's slave address
+        # as its sender, whose sensor id would be its master's)
         new = [qq for qq in coordinator.engine.meter.senders
-               if qq not in senders and slave_of(qq) in coordinator.devices]
+               if qq not in senders and is_master(qq) and slave_of(qq) in coordinator.devices]
         if new:
             senders.update(new)
             async_add_entities(EbusSentSensor(coordinator, qq) for qq in new)

@@ -492,6 +492,7 @@ async def test_a_device_seen_sending_gets_its_sent_rate_sensor(hass: HomeAssista
     for t in range(6):
         coord.engine.meter.sent(0xF1, now - 30 + t)
     coord.engine.meter.sent(0x71, now)  # no device scanned behind it
+    coord.engine.meter.sent(0xF6, now)  # a garbled sender: the device's slave address
     coord.async_set_updated_data({})
     coord.async_set_updated_data({})  # added once
     sent = [e for e in added if isinstance(e, EbusSentSensor)]
