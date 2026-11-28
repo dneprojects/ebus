@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.27
+
+- "Gesendete Telegramme pro Minute" is there right after a start (no longer unavailable until the device sends again)
+- A controller probing empty bus addresses no longer fills the diagnostics' acknowledgment faults (aioebus 0.7.24); its count is in the diagnostics (`probes`)
+
 ## 0.7.26
 
 - sensoCOMFORT: "Pufferspeicher Ladeüberhöhung" is a configuration setting (0–15 K, created disabled)

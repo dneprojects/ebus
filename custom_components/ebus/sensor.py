@@ -35,7 +35,7 @@ from .entities import (
     shown,
 )
 from .entity import EbusBusEntity
-from .ids import cop_uid, entity_uid, zone_state_uid
+from .ids import cop_uid, entity_uid, sent_uid, zone_state_uid
 from .zone_state import STATES, in_use, zone_state
 
 _UNIT_CLASS: Final[dict[str, tuple[SensorDeviceClass | None, SensorStateClass | None]]] = {
@@ -193,8 +193,13 @@ async def async_setup_entry(
     entry.async_on_unload(coordinator.async_add_listener(_add_ident_sensors))
 
     # what a device that sends on its own (controller, gateway, ...) sent in the
-    # last minute; added once it was seen sending
-    senders: set[int] = set()
+    # last minute; added once it was seen sending, one registered before at once
+    # (else it is unavailable after a start until the device sends again)
+    senders = {(zz - 5) & 0xFF for zz in coordinator.devices
+               if registry.async_get_entity_id(
+                   "sensor", DOMAIN, sent_uid(coordinator.uid_prefix, f"{zz:02x}")) is not None}
+    if senders:
+        async_add_entities(EbusSentSensor(coordinator, qq) for qq in senders)
 
     @callback
     def _add_sent_sensors() -> None:
@@ -388,7 +393,7 @@ class EbusSentSensor(CoordinatorEntity[EbusCoordinator], SensorEntity):
         super().__init__(coordinator)
         self._qq = qq  # its master address; the device is its slave address
         zz = slave_of(qq)
-        self._attr_unique_id = coordinator.uid(f"{zz:02x}", "gesendete_telegramme_pro_minute")
+        self._attr_unique_id = sent_uid(coordinator.uid_prefix, f"{zz:02x}")
         self._attr_device_info = coordinator.device_info(zz)
 
     @property

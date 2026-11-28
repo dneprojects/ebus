@@ -500,6 +500,61 @@ async def test_a_device_seen_sending_gets_its_sent_rate_sensor(hass: HomeAssista
     assert sent[0].native_value == 12.0  # 6 in the 30 s seen, scaled to a minute
 
 
+async def test_a_sent_rate_sensor_from_before_is_there_at_once(hass: HomeAssistant):
+    # registered in an earlier run: added at the start, not only once the
+    # device sends again (else unavailable until then); never twice
+    from custom_components.ebus import sensor
+    from custom_components.ebus.ids import sent_uid
+    from custom_components.ebus.sensor import EbusSentSensor
+    entry = _entry()
+    entry.add_to_hass(hass)
+    coord = EbusCoordinator(hass, entry, "1.2.3.4", 9999)
+    coord.update_interval = None
+    coord.devices = {0xF6: ScanResult(0xB5, "Vaillant", "NETX3", "0128", "1803", 128, 1803),
+                     0x26: ScanResult(0xB5, "Vaillant", "VR_71", "0203", "5904", 203, 5904)}
+    coord.data = {}
+    coord.engine = EbusEngine()
+    await coord.async_load_definitions()
+    entry.runtime_data = coord
+    reg = er.async_get(hass)
+    for zz in ("f6", "99"):  # 99: a device no longer on the bus
+        reg.async_get_or_create("sensor", DOMAIN, sent_uid(coord.uid_prefix, zz),
+                                config_entry=entry)
+    added: list = []
+    await sensor.async_setup_entry(hass, entry, lambda ents: added.extend(ents))
+    sent = [e for e in added if isinstance(e, EbusSentSensor)]
+    assert [e.unique_id for e in sent] == [sent_uid(coord.uid_prefix, "f6")]
+    assert sent[0].native_value is None  # nothing seen on the bus yet
+    now = time.monotonic()
+    coord.engine.meter.symbol(SYN, now - 30)
+    coord.engine.meter.sent(0xF1, now)
+    coord.async_set_updated_data({})
+    assert len([e for e in added if isinstance(e, EbusSentSensor)]) == 1
+    assert sent[0].native_value == 2.0
+
+
+async def test_the_known_devices_are_present_from_the_start(hass: HomeAssistant):
+    # a device silent since the start is still a device: a command lost to it
+    # is a fault, not a controller probing an empty address
+    from aioebus.acks import NO_ACK, AckFault
+
+    from custom_components.ebus.ack_watch import AckWatch
+    entry = _entry()
+    entry.add_to_hass(hass)
+    coord = EbusCoordinator(hass, entry, "1.2.3.4", 9999)
+    coord.devices = {0xF6: ScanResult(0xB5, "Vaillant", "NETX3", "0128", "1803", 128, 1803),
+                     0x26: ScanResult(0xB5, "Vaillant", "VR_71", "0203", "5904", 203, 5904)}
+    coord.engine = EbusEngine()
+    coord.acks = AckWatch(hass, entry.entry_id, lambda: coord.devices, dict)
+    with patch.object(EbusCoordinator, "_ask_web", AsyncMock(return_value=False)),          patch.object(EbusCoordinator, "_translate", AsyncMock()),          patch.object(EbusCoordinator, "_late_identify", AsyncMock()):
+        await coord._finish_setup(translate_inline=True)
+    assert coord.engine.present == {0xF6, 0xF1, 0x26}
+    for zz in (0x26, 0x0B):  # the VR 71, an empty address
+        coord.engine._record_fault(AckFault(0.0, 0x10, zz, "b510", b"", NO_ACK))
+    assert [f.zz for f in coord.engine.ack_faults] == [0x26]
+    assert coord.engine.stats.probes == 1
+
+
 async def test_a_gateway_is_left_alone(hass: HomeAssistant):
     # VR 940f (NETX3): no register of it is polled or written, its old register
     # entities go, its identification sensors stay

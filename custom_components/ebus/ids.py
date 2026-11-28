@@ -42,6 +42,11 @@ def hot_water_uid(prefix: str, zz: str) -> str:
     return uid(prefix, zz, "hot_water")
 
 
+def sent_uid(prefix: str, zz: str) -> str:
+    """A device's sensor of the telegrams it sent on its own in the last minute."""
+    return uid(prefix, zz, "gesendete_telegramme_pro_minute")
+
+
 def cop_uid(prefix: str, zz: str) -> str:
     """A heat pump's sensor of its coefficient of performance right now."""
     return uid(prefix, zz, "cop")

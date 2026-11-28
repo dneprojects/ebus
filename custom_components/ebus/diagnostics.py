@@ -50,5 +50,7 @@ async def async_get_config_entry_diagnostics(
             "cached_values": len(coordinator.engine.cache) if coordinator.engine else 0,
             # times our polls gave way to a busy gateway
             "yields": coordinator.engine.stats.yields if coordinator.engine else 0,
+            # other masters' telegrams to empty addresses (no fault, not kept)
+            "probes": coordinator.engine.stats.probes if coordinator.engine else 0,
         },
     }

@@ -386,6 +386,10 @@ class EbusCoordinator(DataUpdateCoordinator[EbusCache]):
         # address is 5 below its device address)
         self.engine.yield_to = {(zz - 5) & 0xFF for zz in self.gateways
                                 if is_master((zz - 5) & 0xFF)}
+        # the devices we know are there, even one silent since the start: a
+        # command lost to one of them is a fault, not a probe of an empty address
+        if self.acks is not None:
+            self.engine.present.update(self.acks.addresses())
         self.engine.registry = MessageRegistry(self.catalog.all_messages())
         self.engine.scheduler = self._build_scheduler()
         await self._cache.async_restore(self.engine)
