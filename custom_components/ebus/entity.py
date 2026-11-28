@@ -10,6 +10,7 @@ from homeassistant.core import HassJob, callback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .const import DOMAIN
 from .coordinator import EbusCoordinator
 
 # seconds until a controller has recalculated what a change set in effect
@@ -18,13 +19,21 @@ SETTLE_S: Final = 5.0
 
 class EbusBusEntity(CoordinatorEntity[EbusCoordinator]):
     """A value from the bus: unavailable once the link has been down too long
-    for the last value to count as current (see EbusCoordinator.bus_stale)."""
+    for the last value to count as current (see EbusCoordinator.bus_stale), or
+    its device has given no sign for too long (EbusCoordinator.device_silent)."""
 
     _attr_has_entity_name = True
 
     @property
     def available(self) -> bool:
-        return super().available and not self.coordinator.bus_stale
+        return (super().available and not self.coordinator.bus_stale
+                and not self._device_silent())
+
+    def _device_silent(self) -> bool:
+        info = self.device_info
+        idents = info.get("identifiers", set()) if info else set()
+        return any(domain == DOMAIN and self.coordinator.device_silent(ident)
+                   for domain, ident in idents)
 
 
 class EbusSettlingEntity(EbusBusEntity):

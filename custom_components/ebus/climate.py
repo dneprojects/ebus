@@ -37,7 +37,7 @@ from .coordinator import EbusCache, EbusCoordinator
 from .entities import options_of
 from .entity import EbusSettlingEntity, legacy_temperatures
 from .ids import zone_uid
-from .zone_state import AIRING, AWAY, in_use, value_of, zone_state
+from .zone_state import AIRING, AWAY, date_of, in_use, value_of, zone_state
 
 # hours of a quick veto when the controller has not reported its own duration
 _VETO_HOURS: Final = 3.0
@@ -176,14 +176,18 @@ class EbusZoneClimate(EbusSettlingEntity, ClimateEntity):
     @property
     def hvac_modes(self) -> list[HVACMode]:
         # read-only: only the current mode, so the UI offers nothing to switch to
-        return [self.hvac_mode] if self._read_only else self._attr_hvac_modes
+        if self._read_only:
+            return [mode] if (mode := self.hvac_mode) is not None else []
+        return self._attr_hvac_modes
 
     @property
-    def hvac_mode(self) -> HVACMode:
+    def hvac_mode(self) -> HVACMode | None:
         value = self._val(self._zone.mode_read)
-        if value is not None and value == self._off:
+        if value is None:
+            return None  # not read yet: no guess
+        if value == self._off:
             return HVACMode.OFF
-        if value is not None and value == self._auto:
+        if value == self._auto:
             return HVACMode.AUTO
         return HVACMode.HEAT
 
@@ -267,12 +271,17 @@ class EbusZoneClimate(EbusSettlingEntity, ClimateEntity):
         await self._read_effect()
 
     async def _set_away(self, start: date, end: date | None = None) -> None:
-        """Write the away period (start first: the end never lies before it)."""
+        """Write the away period so that its end never lies before its start: a
+        period moved past the old end gets its end first, else its start."""
         zone = self._zone
         if zone.holiday_start_write is None or zone.holiday_end_write is None:
             return
-        await self._write(zone.holiday_start_write, start.strftime("%d.%m.%Y"))
-        await self._write(zone.holiday_end_write, (end or start).strftime("%d.%m.%Y"))
+        old_end = date_of(self._val(zone.holiday_end))
+        writes = [(zone.holiday_start_write, start), (zone.holiday_end_write, end or start)]
+        if old_end is not None and start > old_end:
+            writes.reverse()
+        for msg, day in writes:
+            await self._write(msg, day.strftime("%d.%m.%Y"))
 
     async def async_turn_off(self) -> None:
         if self._off:

@@ -131,7 +131,9 @@ async def test_climate_is_read_only_without_write_permission(hass: HomeAssistant
     zone = next(z for z in coord.catalog.zones() if z.n == 1)
     climate = EbusZoneClimate(coord, zone)
     assert climate.supported_features == ClimateEntityFeature(0)
-    assert climate.hvac_modes == [climate.hvac_mode]
+    assert climate.hvac_mode is None and climate.hvac_modes == []  # not read yet
+    coord.data = {value_key(zone.mode_read, zone.mode_read.name): "manual"}
+    assert climate.hvac_modes == [HVACMode.HEAT]
     writable = EbusZoneClimate(await _coordinator(hass), zone)
     assert ClimateEntityFeature.TARGET_TEMPERATURE in writable.supported_features
     assert HVACMode.HEAT in writable.hvac_modes
@@ -156,7 +158,9 @@ async def test_climate_modes_are_the_controllers(hass: HomeAssistant):
     assert {m.name for m, _ in written} == {"Z1OpMode"}
     assert all(m.direction == "w" for m, _ in written)  # the active write, not the read
     assert [v for _, v in written] == ["off", "auto", "manual", "off", "manual"]
-    # the shown mode follows the read register's value
+    # the shown mode follows the read register's value; unread, it is not guessed
+    coord.data = {}
+    assert climate.hvac_mode is None
     for value, mode in (("off", HVACMode.OFF), ("auto", HVACMode.AUTO), ("manual", HVACMode.HEAT)):
         coord.data = {value_key(zone.mode_read, zone.mode_read.name): value}
         assert climate.hvac_mode is mode
@@ -423,9 +427,10 @@ async def test_away_and_airing_are_set_and_ended(hass: HomeAssistant, _wednesday
         await climate.async_set_preset_mode(name)
         return list(written)
 
-    # away from today, open end (a year), the zone's own temperature kept
+    # away from today, open end (a year), the zone's own temperature kept; the
+    # old period is over: its end first, so the end never lies before the start
     assert await preset("away", {**past, **_special(zone, "auto")}) == [
-        ("Z2HolidayStartPeriod", "04.11.2026"), ("Z2HolidayEndPeriod", "04.11.2027")]
+        ("Z2HolidayEndPeriod", "04.11.2027"), ("Z2HolidayStartPeriod", "04.11.2026")]
     away = _away(zone, "04.11.2026", "04.11.2027")
     # ended as a period that has passed (start first: the end never before it)
     assert await preset("none", {**away, **_special(zone, "auto")}) == [
@@ -440,7 +445,7 @@ async def test_away_and_airing_are_set_and_ended(hass: HomeAssistant, _wednesday
         ("Z2SFMode", "ventilation")]
     assert await preset("away", {**past, **_special(zone, "ventilation")}) == [
         ("Z2SFMode", "auto"),
-        ("Z2HolidayStartPeriod", "04.11.2026"), ("Z2HolidayEndPeriod", "04.11.2027")]
+        ("Z2HolidayEndPeriod", "04.11.2027"), ("Z2HolidayStartPeriod", "04.11.2026")]
     # what is already set is not written again; unknown presets write nothing
     assert await preset("away", {**away, **_special(zone, "auto")}) == []
     assert await preset("none", {**past, **_special(zone, "auto")}) == []
@@ -481,8 +486,8 @@ async def test_away_dates_reach_the_bus(hass: HomeAssistant, _wednesday):
     await climate.async_set_preset_mode("away")
     sent = [(c.args[0].name, c.args[0].encode(c.args[1]).hex())
             for c in coord.engine.write.await_args_list]
-    assert sent == [("Z2HolidayStartPeriod", "020103010300040b1a"),
-                    ("Z2HolidayEndPeriod", "020103010400040b1b")]
+    assert sent == [("Z2HolidayEndPeriod", "020103010400040b1b"),
+                    ("Z2HolidayStartPeriod", "020103010300040b1a")]
 
 
 async def test_presets_need_their_registers(hass: HomeAssistant):
@@ -608,3 +613,19 @@ def test_temperatures_have_their_old_names_only_where_home_assistant_needs_them(
     new = make()
     legacy_temperatures(new, NewBase)
     assert not hasattr(new, "current_temperature") and not hasattr(new, "_attr_temperature_unit")
+
+
+async def test_an_away_period_moved_later_never_ends_before_it_starts(
+        hass: HomeAssistant, _wednesday):
+    # a planned period (10. to 20.11.) moved to from today: the start goes first, as
+    # it lies before the old end; one after a past period gets its end first
+    coord = await _coordinator(hass)
+    zone = next(z for z in coord.catalog.zones() if z.n == 2)
+    climate = EbusZoneClimate(coord, zone)
+    climate.hass = hass
+    written: list = []
+    coord.async_write = AsyncMock(side_effect=lambda msg, value: written.append((msg.name, value)))
+    coord.data = {**_zone_data(zone, "auto"), **_away(zone, "10.11.2026", "20.11.2026"),
+                  **_special(zone, "auto")}
+    await climate.async_set_preset_mode("away")
+    assert written == [("Z2HolidayStartPeriod", "04.11.2026"), ("Z2HolidayEndPeriod", "04.11.2027")]

@@ -129,3 +129,48 @@ async def test_a_known_gateway_is_not_scanned_again(hass: HomeAssistant):
         await coord._verify_devices([], {})
     assert set(discover.await_args.kwargs["untouched"]) == {0xF6}
     reload.assert_not_called()
+
+
+async def test_a_phantom_never_set_up_does_not_reload(hass: HomeAssistant):
+    # one unit answering on 08 and 18 at every scan: reloading for it never ends
+    _entry_, coord = await _coordinator(hass, {0x08: Device(0x08, HMU)})
+    found = Discovery({0x08: Device(0x08, HMU)}, [], {}, {0x18})
+    with patch.object(coord_mod, "_VERIFY_DELAYS", (0,)), \
+         patch.object(coord_mod, "discover", AsyncMock(return_value=found)), \
+         patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        await coord._verify_devices([], {})
+    reload.assert_not_called()
+
+
+async def test_a_phantom_set_up_before_goes_with_one_reload(hass: HomeAssistant):
+    from homeassistant.helpers import device_registry as dr
+    entry, coord = await _coordinator(hass, {0x08: Device(0x08, HMU), 0x52: Device(0x52, HMU)})
+    reg = dr.async_get(hass)
+    reg.async_get_or_create(config_entry_id=entry.entry_id, identifiers={(DOMAIN, "52")})
+    found = Discovery({0x08: Device(0x08, HMU)}, [], {}, {0x52})
+    with patch.object(coord_mod, "_VERIFY_DELAYS", (0,)), \
+         patch.object(coord_mod, "discover", AsyncMock(return_value=found)), \
+         patch.object(hass.config_entries, "async_schedule_reload") as reload, \
+         patch.object(EbusCoordinator, "_late_find", AsyncMock()) as late:
+        await coord._verify_devices([], {})
+        await hass.async_block_till_done()
+    reload.assert_called_once_with(entry.entry_id)
+    late.assert_not_called()
+    assert set(await coord._device_store.async_load()) == {"08"}  # not set up again
+    assert reg.async_get_device(identifiers={(DOMAIN, "52")}) is None
+
+
+async def test_a_gateway_is_not_asked_for_its_identification_later(hass: HomeAssistant):
+    netx = ScanResult(0xB5, "Vaillant", "NETX3", "0128", "1803", 128, 1803)
+    _entry_, coord = await _coordinator(
+        hass, {0x08: Device(0x08, HMU), 0xF6: Device(0xF6, netx)})
+    asked: list = []
+
+    async def identify(_engine, devices, _delays):
+        asked.extend(devices)
+        return
+        yield
+
+    with patch.object(coord_mod, "identify_later", identify):
+        await coord._late_identify()
+    assert asked == [0x08]

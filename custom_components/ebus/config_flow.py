@@ -5,6 +5,7 @@ import logging
 from typing import Any
 
 import voluptuous as vol
+from aioebus.frame import is_master
 from aioebus.link import probe
 from homeassistant.config_entries import (
     ConfigEntry,
@@ -153,6 +154,17 @@ def _holds_adapter(entry: ConfigEntry) -> bool:
         engine is not None and engine.stats.connected)
 
 
+def _taken_addresses(entry: ConfigEntry) -> set[str]:
+    """The master addresses other masters use on this bus: seen sending, or
+    those of the devices found (a master's device is 5 above it)."""
+    coordinator = getattr(entry, "runtime_data", None)
+    engine = getattr(coordinator, "engine", None)
+    taken = set(engine.meter.senders) if engine is not None else set()
+    taken |= {(zz - 5) & 0xFF for zz in getattr(coordinator, "devices", {})
+              if is_master((zz - 5) & 0xFF)}
+    return {f"{qq:02x}" for qq in taken}
+
+
 class EbusOptionsFlow(OptionsFlow):
     """Poll interval and the opt-in for writing settings to the bus."""
 
@@ -162,6 +174,9 @@ class EbusOptionsFlow(OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(data=user_input)
         opts = self.config_entry.options
+        address = str(opts.get(CONF_SOURCE_ADDRESS, DEFAULT_SOURCE_ADDRESS))
+        # an address another master already uses would collide with it
+        taken = _taken_addresses(self.config_entry) - {address}
         schema = vol.Schema({
             vol.Required(
                 CONF_SCAN_INTERVAL,
@@ -181,9 +196,7 @@ class EbusOptionsFlow(OptionsFlow):
                 CONF_DEEP_SCAN,
                 default=opts.get(CONF_DEEP_SCAN, DEFAULT_DEEP_SCAN),
             ): bool,
-            vol.Required(
-                CONF_SOURCE_ADDRESS,
-                default=opts.get(CONF_SOURCE_ADDRESS, DEFAULT_SOURCE_ADDRESS),
-            ): vol.In(sorted(MASTER_ADDRESSES)),
+            vol.Required(CONF_SOURCE_ADDRESS, default=address): vol.In(
+                sorted(a for a in MASTER_ADDRESSES if a not in taken)),
         })
         return self.async_show_form(step_id="init", data_schema=schema)  # type: ignore[arg-type, unused-ignore]

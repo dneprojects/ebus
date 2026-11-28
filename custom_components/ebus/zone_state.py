@@ -60,7 +60,8 @@ def messages_of(zone: ClimateZone) -> list[MessageDef]:
                         zone.setback_mode) if m is not None]
 
 
-def _date(value: object) -> date | None:
+def date_of(value: object) -> date | None:
+    """A date register's value ('dd.mm.yyyy') as a date; None if it is none."""
     try:
         return datetime.strptime(str(value), "%d.%m.%Y").date()
     except ValueError:
@@ -105,8 +106,8 @@ def zone_state(data: Data, zone: ClimateZone, now: datetime) -> str | None:
         return None
     if mode == zone.modes.get("off"):
         return OFF
-    start = _date(value_of(data, zone.holiday_start))
-    end = _date(value_of(data, zone.holiday_end))
+    start = date_of(value_of(data, zone.holiday_start))
+    end = date_of(value_of(data, zone.holiday_end))
     if start is not None and end is not None and start <= now.date() <= end:
         return AWAY
     special = value_of(data, zone.special_read)

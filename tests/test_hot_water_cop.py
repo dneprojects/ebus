@@ -249,3 +249,16 @@ def test_no_error_is_named():
     for lang, label in (("en", "No error"), ("de", "Kein Fehler")):
         assert NO_VALUE_LABELS[lang]["no_error"] == label
         assert build_entities(msgs, lang)["sensor"]["currenterror"]["state"] == {"no_error": label}
+
+
+@pytest.mark.parametrize("temp", [20.0, 85.0])
+async def test_a_setpoint_outside_the_range_is_refused(hass: HomeAssistant, temp):
+    # the water_heater service checks no range: an automation's 85 °C must not
+    # reach the controller
+    from homeassistant.exceptions import ServiceValidationError
+    coord, water, entity, written = await _entity(hass)
+    coord.data = _data(water)
+    with pytest.raises(ServiceValidationError):
+        await entity.async_set_temperature(temperature=temp)
+    assert written == []
+    assert entity.target_temperature_step == water.target_bounds[2]

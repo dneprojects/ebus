@@ -18,6 +18,7 @@ from homeassistant.components.water_heater import (  # type: ignore[attr-defined
 )
 from homeassistant.const import ATTR_TEMPERATURE, PRECISION_TENTHS, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import EbusConfigEntry
@@ -72,7 +73,8 @@ class EbusHotWater(EbusSettlingEntity, WaterHeaterEntity):
         self._attr_unique_id = hot_water_uid(coordinator.uid_prefix, water.zz)
         self._attr_device_info = coordinator.device_info(int(water.zz, 16))
         if water.target_bounds is not None:
-            self._attr_min_temp, self._attr_max_temp, _ = water.target_bounds
+            self._attr_min_temp, self._attr_max_temp, step = water.target_bounds
+            self._attr_target_temperature_step = step
         self._boost = (water.special_values.get(_BOOST)
                        if water.special_write is not None else None)
         self._attr_operation_list = [
@@ -117,6 +119,12 @@ class EbusHotWater(EbusSettlingEntity, WaterHeaterEntity):
         temp = kwargs.get(ATTR_TEMPERATURE)
         water = self._water
         if temp is not None and water.target_write is not None:
+            # Home Assistant checks no range here (unlike a thermostat's): an
+            # automation's value would reach the controller as it is
+            if not self._attr_min_temp <= float(temp) <= self._attr_max_temp:
+                raise ServiceValidationError(
+                    f"eBUS hot water: {temp} °C is outside {self._attr_min_temp:g} to "
+                    f"{self._attr_max_temp:g} °C")
             await self.coordinator.async_write(water.target_write, temp)
             await self._read_change((water.target_read,), ())
 

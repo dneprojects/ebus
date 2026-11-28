@@ -97,6 +97,8 @@ _FIND_RETRY_DELAYS: Final = (15, 60, 240, 600, 900, 1800)
 _VERIFY_DELAYS: Final = (20, 60, 300, 900)
 _FETCH_TIMEOUT: Final = 15  # s per definition file from the CDN
 _STALE_AFTER: Final = 600  # s without the link before values count as unavailable
+# s without a sign from a device (at least 3 polls) before its values do
+_SILENT_AFTER: Final = 900
 _WEB_RETRY: Final = 600  # s between asks of an adapter whose web API did not answer
 
 # the engine's value cache: (zz/circuit, message name, label) -> decoded value
@@ -140,6 +142,7 @@ class EbusCoordinator(DataUpdateCoordinator[EbusCache]):
         self.uid_prefix = entry.entry_id
         self._link_lost_logged = False
         self._link_down_since: float | None = None  # monotonic; None while up
+        self._started = time.monotonic()  # a device not heard yet counts from here
         self._has_web = False
         # monotonic time the web API was last asked in vain (setup asks first)
         self._web_asked = time.monotonic()
@@ -190,8 +193,22 @@ class EbusCoordinator(DataUpdateCoordinator[EbusCache]):
     def bus_stale(self) -> bool:
         """The link has been down too long for the last bus values to count as
         current: entities showing them are unavailable (the adapter's own are not)."""
+        if self.engine is not None and self.engine.stats.connected:
+            self._link_down_since = None  # back up (the next update may be far off)
         down = self._link_down_since
         return down is not None and time.monotonic() - down > _STALE_AFTER
+
+    def device_silent(self, ident: str) -> bool:
+        """A bus device (by its address, e.g. "15") has given no sign for too long
+        while the link is fine: its last values no longer count as current."""
+        try:
+            zz = int(ident, 16)
+        except ValueError:
+            return False
+        if self.engine is None or zz not in self.devices:
+            return False  # the adapter, broadcasts
+        last = max(self.engine.heard.get(zz, 0.0), self._started)
+        return time.monotonic() - last > max(_SILENT_AFTER, 3.0 * float(self._base_interval))
 
     def controls(self, platform: str) -> list[tuple[Value, str]]:
         """The (value, class) of every control the platform provides. A register
@@ -435,13 +452,19 @@ class EbusCoordinator(DataUpdateCoordinator[EbusCache]):
         changed = sorted(
             zz for zz, d in found.devices.items()
             if zz not in self.devices or _scan_record(self.devices[zz]) != _scan_record(d.scan))
-        missing = [zz for zz in self.devices if zz not in found.devices]
-        merged = Discovery({**self._found, **found.devices}, found.extra_addresses,
-                           found.remembered, found.dropped, missing)
+        # a phantom address (one unit answering on two) is no device: one set up
+        # from an earlier start goes; one never set up changes nothing (it
+        # answers at every scan, so reloading for it would never end)
+        phantoms = found.dropped & set(self.devices)
+        missing = [zz for zz in self.devices if zz not in found.devices and zz not in found.dropped]
+        kept = {zz: d for zz, d in {**self._found, **found.devices}.items()
+                if zz not in found.dropped}
+        merged = Discovery(kept, found.extra_addresses, found.remembered, found.dropped, missing)
         await self._save_discovery(merged, cached, stored)
-        if changed or found.dropped:
+        if changed or phantoms:
             _LOGGER.info("eBUS: devices changed on the bus (%s); reloading",
                          ", ".join(f"{a:#04x}" for a in changed) or "duplicate addresses")
+            remove_devices(self.hass, self._entry.entry_id, sorted(phantoms))
             self.hass.config_entries.async_schedule_reload(self._entry.entry_id)
             return
         if missing:
@@ -467,7 +490,9 @@ class EbusCoordinator(DataUpdateCoordinator[EbusCache]):
         Once read it is remembered for later starts."""
         if self.engine is None:
             return
-        async for device in identify_later(self.engine, self._found, _IDENT_RETRY_DELAYS):
+        # a gateway is left alone (see _verify_devices): never asked again here
+        asked = {zz: d for zz, d in self._found.items() if not is_gateway(d.scan)}
+        async for device in identify_later(self.engine, asked, _IDENT_RETRY_DELAYS):
             assert device.ident is not None
             self.idents[device.address] = device.ident
             self._ident_known[f"{device.address:02x}"] = remember(device)

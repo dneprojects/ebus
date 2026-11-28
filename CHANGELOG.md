@@ -4,6 +4,16 @@
 
 - "Gesendete Telegramme pro Minute" is there right after a start (no longer unavailable until the device sends again)
 - A controller probing empty bus addresses no longer fills the diagnostics' acknowledgment faults (aioebus 0.7.24); its count is in the diagnostics (`probes`)
+- Hot water: a setpoint outside the register's range is refused (the water_heater service checks none; an automation's 85 °C reached the controller); the setpoint step is the register's
+- Values of a device that gave no sign for 15 minutes (at least 3 polls) while the link is fine become unavailable instead of looking current
+- One unit answering on two addresses no longer reloads the entry at every start; one set up before goes with one reload
+- The gateway is no longer asked for its identification after a start
+- Values are current again as soon as the link is back (an update interval over 10 minutes kept them unavailable)
+- Values read off the bus right after a start are no longer overwritten by the saved ones
+- Thermostat: a mode not read yet shows as unknown, not as heating
+- Away: a period moved past the old end gets its end written first, so the end never lies before the start
+- Option "Busadresse der Integration": addresses other masters use on the bus are no longer offered
+- A write cut off by a stalled link is reported as possibly applied, not as failed (aioebus)
 
 ## 0.7.26
 

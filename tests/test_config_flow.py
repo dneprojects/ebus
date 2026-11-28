@@ -305,3 +305,19 @@ async def test_adding_an_adapter_being_discovered_is_explained(hass: HomeAssista
     for path in (root / "strings.json", root / "translations" / "de.json"):
         texts = json.loads(path.read_text(encoding="utf-8"))["config"]["abort"]
         assert result["reason"] in texts
+
+
+async def test_the_bus_address_option_leaves_out_addresses_in_use(hass: HomeAssistant):
+    # the controller sends as 10, the gateway as f1 (its device f6); 03 was seen
+    from types import SimpleNamespace
+    entry = MockConfigEntry(domain=DOMAIN, data={"host": "1.2.3.4", "port": 9999},
+                            options={"source_address": "31"}, version=1, minor_version=7)
+    entry.add_to_hass(hass)
+    entry.runtime_data = SimpleNamespace(
+        engine=SimpleNamespace(meter=SimpleNamespace(senders={0x10, 0x03, 0x31})),
+        devices={0x15: None, 0xF6: None, 0x08: None})
+    init = await hass.config_entries.options.async_init(entry.entry_id)
+    choices = next(v.container for k, v in init["data_schema"].schema.items()
+                   if k == "source_address")
+    assert {"10", "03", "f1"}.isdisjoint(choices)
+    assert "31" in choices and "ff" in choices  # our own stays choosable

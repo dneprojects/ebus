@@ -170,6 +170,43 @@ async def test_values_become_unavailable_after_a_long_outage(hass: HomeAssistant
     assert coord._link_down_since is None and flow.available
 
 
+async def test_values_are_current_again_as_soon_as_the_link_is_back(hass: HomeAssistant):
+    # an update interval beyond the outage limit: the next update is far off
+    entry = _entry()
+    entry.add_to_hass(hass)
+    coord = EbusCoordinator(hass, entry, "1.2.3.4", 9999)
+    coord.engine = EbusEngine(AsyncMock(), AsyncMock(), MessageRegistry([]))
+    coord._link_down_since = time.monotonic() - 601
+    assert coord.bus_stale
+    coord.engine.stats.connected = True  # reconnected; no update since
+    assert not coord.bus_stale and coord._link_down_since is None
+
+
+async def test_values_of_a_device_silent_too_long_become_unavailable(hass: HomeAssistant):
+    entry = _entry()
+    entry.add_to_hass(hass)
+    coord = EbusCoordinator(hass, entry, "1.2.3.4", 9999)
+    coord.devices = {0x08: ScanResult(0xB5, "Vaillant", "HMU00", "0902", "5103", 902, 5103)}
+    await coord.async_load_definitions()
+    field = next(f for m in coord.read_messages for f in values_of(m)
+                 if m.name == "EnergyGeneratedHc")
+    sensor = EbusSensor(coord, field)
+    coord.engine = EbusEngine(AsyncMock(), AsyncMock(), MessageRegistry([]))
+    coord.engine.stats.connected = True
+    coord.engine.cache[sensor._key] = 35.0
+    coord.data = await coord._async_update_data()
+    now = time.monotonic()
+    coord._started = now - 100  # just started, nothing heard yet: the restored value counts
+    assert sensor.available
+    coord._started = now - 1000  # not heard since the start, long ago
+    assert not sensor.available
+    coord.engine.heard[0x08] = now - 10  # it answered again
+    assert sensor.available
+    coord.engine.heard[0x08] = now - 1000  # silent again while the link is fine
+    assert not sensor.available and not coord.bus_stale
+    assert not coord.device_silent("adapter") and not coord.device_silent("26")
+
+
 async def test_a_lost_link_marks_the_outage_once(hass: HomeAssistant):
     # the runner reconnects; the coordinator keeps when the outage began
     entry = _entry()
