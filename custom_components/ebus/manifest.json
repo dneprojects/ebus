@@ -9,6 +9,6 @@
   "issue_tracker": "https://github.com/dneprojects/ebus/issues",
   "quality_scale": "bronze",
   "requirements": ["aioebus==0.7.24"],
-  "version": "0.7.28",
+  "version": "0.7.29",
   "zeroconf": ["_ebusd._tcp.local."]
 }

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.29
 
 - The action `ebus.read_register` is for admins only and needs "Allow writing settings to the bus": its free bytes let a write command pass as well
 
