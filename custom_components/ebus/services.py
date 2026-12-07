@@ -1,6 +1,7 @@
 """The integration's actions: read any register of a bus device, for finding out
-what a device offers. It only reads; through the running connection, so it keeps
-the bus timing the adapter needs."""
+what a device offers. Through the running connection, so it keeps the bus timing
+the adapter needs. The bytes sent are free, so a write command passes as well:
+the action is for admins only and needs the adapter's write permission."""
 from __future__ import annotations
 
 import re
@@ -13,6 +14,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.service import async_register_admin_service
 
 from .const import DOMAIN
 
@@ -47,6 +49,9 @@ async def _read_register(call: ServiceCall) -> ServiceResponse:
     entry = call.hass.config_entries.async_get_entry(call.data[ATTR_ENTRY])
     if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
         raise ServiceValidationError("This eBUS adapter is not set up or not running")
+    if not entry.runtime_data.allow_write:
+        raise ServiceValidationError(
+            "Reading registers needs the adapter's write permission (any command can be sent)")
     engine = entry.runtime_data.engine
     if engine is None:
         raise HomeAssistantError("The eBUS adapter is not connected")
@@ -61,6 +66,6 @@ async def _read_register(call: ServiceCall) -> ServiceResponse:
 
 
 def async_setup_services(hass: HomeAssistant) -> None:
-    hass.services.async_register(DOMAIN, SERVICE_READ_REGISTER, _read_register,
+    async_register_admin_service(hass, DOMAIN, SERVICE_READ_REGISTER, _read_register,
                                  schema=READ_SCHEMA,  # type: ignore[arg-type, unused-ignore]
                                  supports_response=SupportsResponse.ONLY)

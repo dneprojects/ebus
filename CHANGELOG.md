@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The action `ebus.read_register` is for admins only and needs "Allow writing settings to the bus": its free bytes let a write command pass as well
+
 ## 0.7.28
 
 - Device names in the logbook and repair issues are looked up per config entry (newer Home Assistant rejects the old lookup)

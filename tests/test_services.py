@@ -8,9 +8,10 @@ pytest.importorskip("pytest_homeassistant_custom_component")
 
 import voluptuous as vol
 from aioebus.active import ReadError
+from homeassistant.auth.models import User
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ebus.const import DOMAIN
@@ -22,19 +23,20 @@ def _enable(enable_custom_integrations):
     yield
 
 
-def _entry(hass: HomeAssistant, state=ConfigEntryState.LOADED, domain=DOMAIN, engine="default"):
+def _entry(hass: HomeAssistant, state=ConfigEntryState.LOADED, domain=DOMAIN, engine="default",
+           allow_write=True):
     entry = MockConfigEntry(domain=domain, data={}, state=state)
     entry.add_to_hass(hass)
     if engine == "default":
         engine = MagicMock(read_raw=AsyncMock(return_value=bytes.fromhex("0201c20be31a0000")))
-    entry.runtime_data = MagicMock(engine=engine)
+    entry.runtime_data = MagicMock(engine=engine, allow_write=allow_write)
     return entry
 
 
-async def _call(hass: HomeAssistant, entry_id: str, **fields):
+async def _call(hass: HomeAssistant, entry_id: str, context: Context | None = None, **fields):
     data = {"config_entry_id": entry_id, "address": "08", "command": "b509", **fields}
-    return await hass.services.async_call(DOMAIN, SERVICE_READ_REGISTER, data,
-                                          blocking=True, return_response=True)
+    return await hass.services.async_call(DOMAIN, SERVICE_READ_REGISTER, data, blocking=True,
+                                          return_response=True, context=context)
 
 
 async def test_reads_and_returns_the_answer(hass: HomeAssistant):
@@ -75,6 +77,25 @@ async def test_only_a_running_adapter_of_this_integration(hass: HomeAssistant):
         await _call(hass, _entry(hass, domain="other").entry_id)
     with pytest.raises(HomeAssistantError):
         await _call(hass, _entry(hass, engine=None).entry_id)
+
+
+async def test_refused_without_write_permission(hass: HomeAssistant):
+    """Any command can be sent, a write one too: a read-only adapter refuses."""
+    async_setup_services(hass)
+    entry = _entry(hass, allow_write=False)
+    with pytest.raises(ServiceValidationError):
+        await _call(hass, entry.entry_id)
+    entry.runtime_data.engine.read_raw.assert_not_awaited()
+
+
+async def test_admins_only(hass: HomeAssistant, hass_read_only_user: User, hass_admin_user: User):
+    async_setup_services(hass)
+    entry = _entry(hass)
+    with pytest.raises(Unauthorized):
+        await _call(hass, entry.entry_id, context=Context(user_id=hass_read_only_user.id))
+    entry.runtime_data.engine.read_raw.assert_not_awaited()
+    answer = await _call(hass, entry.entry_id, context=Context(user_id=hass_admin_user.id))
+    assert answer == {"answer": "0201c20be31a0000"}
 
 
 @pytest.mark.parametrize(("error", "expected"), [

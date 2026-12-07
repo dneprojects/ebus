@@ -52,7 +52,7 @@
   "services": {
     "read_register": {
       "name": "Read register",
-      "description": "Reads a register of a bus device and returns its raw answer. Only reads, changes nothing.",
+      "description": "Reads a register of a bus device and returns its raw answer. Admins only, with write access allowed: any command can be sent.",
       "fields": {
         "config_entry_id": {
           "name": "Adapter",

@@ -32,8 +32,9 @@ setpoint. Each heat pump has a sensor of its COP right now (heat output over
 electric power, none while it delivers no heat).
 
 The action `ebus.read_register` reads any register of a bus device and returns
-its raw answer (address, command, data in hex); it only reads, for finding out
-what a device offers.
+its raw answer (address, command, data in hex), for finding out what a device
+offers. Since the bytes sent are free, a write command passes as well: the action
+is for admins only and works only with "Allow writing settings to the bus" switched on.
 
 Several registers come from
 [arotherm-genia-ebusd](https://github.com/R91g/arotherm-genia-ebusd) (MIT), checked

@@ -66,7 +66,7 @@ CONFIG_EN = {
     "services": {"read_register": {
         "name": "Read register",
         "description": "Reads a register of a bus device and returns its raw answer. "
-                       "Only reads, changes nothing.",
+                       "Admins only, with write access allowed: any command can be sent.",
         "fields": {
             "config_entry_id": {"name": "Adapter", "description": "The eBUS adapter."},
             "address": {"name": "Address",
@@ -116,7 +116,7 @@ CONFIG_DE = {
     "services": {"read_register": {
         "name": "Register lesen",
         "description": "Liest ein Register eines Bus-Geräts und gibt die rohe Antwort "
-                       "zurück. Liest nur, ändert nichts.",
+                       "zurück. Nur für Admins, mit erlaubtem Schreiben: jeder Befehl ist sendbar.",
         "fields": {
             "config_entry_id": {"name": "Adapter", "description": "Der eBUS-Adapter."},
             "address": {"name": "Adresse",
