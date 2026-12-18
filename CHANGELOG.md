@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.30
+
+- Hot water and heating zones for more controllers whose definitions come from ebusd's online files: the VRC 700 family like the sensoCOMFORT; hot water of VRC 470/450/370 (mode shown only), VRC 430/392 and geoTHERM heat pumps (setpoint shown only) (aioebus 0.7.25)
+
 ## 0.7.29
 
 - The action `ebus.read_register` is for admins only and needs "Allow writing settings to the bus": its free bytes let a write command pass as well

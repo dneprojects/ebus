@@ -142,6 +142,22 @@ async def test_read_only_offers_nothing(hass: HomeAssistant):
                                            | WaterHeaterEntityFeature.OPERATION_MODE)
 
 
+async def test_a_controller_that_only_shows_its_setpoint_and_mode(hass: HomeAssistant):
+    # e.g. a geoTHERM (setpoint on installer level) or a VRC 470 (mode set by the timer)
+    from dataclasses import replace
+    coord, water, _, written = await _entity(hass)
+    entity = EbusHotWater(coord, replace(water, target_write=None, mode_write=None,
+                                         special_write=None))
+    entity.hass = hass
+    assert entity.supported_features == WaterHeaterEntityFeature(0)
+    coord.data = _data(water, mode="day", target=45.0, current=47.3)
+    assert entity.current_operation == "manual"
+    assert (entity.target_temperature, entity.current_temperature) == (45.0, 47.3)
+    await entity.async_set_operation_mode("off")
+    await entity.async_set_temperature(temperature=50)
+    assert written == []
+
+
 async def test_range_is_the_setpoint_registers(hass: HomeAssistant):
     _, water, entity, _ = await _entity(hass)
     assert (entity.min_temp, entity.max_temp) == water.target_bounds[:2]

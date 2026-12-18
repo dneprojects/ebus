@@ -28,7 +28,10 @@ time slot, setback or Eco outside the slots, quick veto, away, airing).
 
 The hot water entity has the same modes and a one-time charge; the controller
 starts no charge while the cylinder is within its charge hysteresis of the
-setpoint. Each heat pump has a sensor of its COP right now (heat output over
+setpoint. Controllers of the VRC 700 family get the same thermostats and
+hot water. Hot water also comes for VRC 470/450/370 (the mode is only shown, the
+time program sets it), VRC 430/392 and geoTHERM heat pumps (the setpoint is only
+shown: it is an installer setting). Each heat pump has a sensor of its COP right now (heat output over
 electric power, none while it delivers no heat).
 
 The action `ebus.read_register` reads any register of a bus device and returns
