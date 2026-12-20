@@ -182,8 +182,10 @@ FIXED_ATTRIBUTE_STATES = {
     "climate": {
         "zone": {
             "preset_mode": {
-                "en": {"none": "None", "away": "Away", "ventilation": "Airing"},
-                "de": {"none": "Keine", "away": "Abwesenheit", "ventilation": "Stoßlüften"},
+                "en": {"none": "None", "away": "Away", "ventilation": "Airing",
+                       "night": "Setback"},
+                "de": {"none": "Keine", "away": "Abwesenheit", "ventilation": "Stoßlüften",
+                       "night": "Absenkbetrieb"},
             },
         },
     },

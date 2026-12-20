@@ -8,7 +8,7 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/dneprojects/ebus/issues",
   "quality_scale": "bronze",
-  "requirements": ["aioebus==0.7.25"],
-  "version": "0.7.30",
+  "requirements": ["aioebus==0.7.26"],
+  "version": "0.7.31",
   "zeroconf": ["_ebusd._tcp.local."]
 }

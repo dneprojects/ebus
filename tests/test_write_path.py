@@ -554,7 +554,8 @@ def test_airing_has_its_icon():
 def test_presets_are_named():
     from custom_components.ebus.strings_gen import FIXED_ATTRIBUTE_STATES
     names = FIXED_ATTRIBUTE_STATES["climate"]["zone"]["preset_mode"]
-    assert names["de"] == {"none": "Keine", "away": "Abwesenheit", "ventilation": "Stoßlüften"}
+    assert names["de"] == {"none": "Keine", "away": "Abwesenheit", "ventilation": "Stoßlüften",
+                           "night": "Absenkbetrieb"}  # the VRC 470's mode "night"
     assert set(names["en"]) == set(names["de"])
 
 
@@ -629,3 +630,25 @@ async def test_an_away_period_moved_later_never_ends_before_it_starts(
                   **_special(zone, "auto")}
     await climate.async_set_preset_mode("away")
     assert written == [("Z2HolidayStartPeriod", "04.11.2026"), ("Z2HolidayEndPeriod", "04.11.2027")]
+
+
+async def test_a_setpoint_for_manual_heating_only_is_not_offered_in_auto(hass: HomeAssistant):
+    # VRC 430: the setpoint is the one of manual heating; the time program holds
+    # its own and there is no quick veto
+    from dataclasses import replace
+    coord = await _coordinator(hass)
+    zone = replace(next(z for z in coord.catalog.zones() if z.n == 1),
+                   target_manual_only=True, veto_temp=None, veto_duration=None)
+    climate = EbusZoneClimate(coord, zone)
+    climate.hass = hass
+    written = []
+    coord.async_write = AsyncMock(side_effect=lambda msg, value: written.append((msg.name, value)))
+    coord.data = _zone_data(zone, "auto", setpoint=19.0, manual=21.0)
+    assert not climate.supported_features & ClimateEntityFeature.TARGET_TEMPERATURE
+    with pytest.raises(ServiceValidationError):
+        await climate.async_set_temperature(temperature=22.0)
+    assert written == []
+    coord.data = _zone_data(zone, "manual", setpoint=21.0, manual=21.0)
+    assert climate.supported_features & ClimateEntityFeature.TARGET_TEMPERATURE
+    await climate.async_set_temperature(temperature=22.0)
+    assert written == [("Z1DayTemp", 22.0)]

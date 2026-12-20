@@ -31,7 +31,11 @@ starts no charge while the cylinder is within its charge hysteresis of the
 setpoint. Controllers of the VRC 700 family get the same thermostats and
 hot water. Hot water also comes for VRC 470/450/370 (the mode is only shown, the
 time program sets it), VRC 430/392 and geoTHERM heat pumps (the setpoint is only
-shown: it is an installer setting). Each heat pump has a sensor of its COP right now (heat output over
+shown: it is an installer setting). VRC 470/450/370 and VRC 430/392 also get a
+thermostat for their heating circuit, with the room temperature of the
+controller's own sensor; on a VRC 470 the mode "night" is a preset, and a VRC 430
+takes a new setpoint only while heating manually (the time program holds its
+own). Each heat pump has a sensor of its COP right now (heat output over
 electric power, none while it delivers no heat).
 
 The action `ebus.read_register` reads any register of a bus device and returns

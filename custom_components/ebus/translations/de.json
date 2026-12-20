@@ -2454,7 +2454,8 @@
             "state": {
               "none": "Keine",
               "away": "Abwesenheit",
-              "ventilation": "Stoßlüften"
+              "ventilation": "Stoßlüften",
+              "night": "Absenkbetrieb"
             }
           }
         }

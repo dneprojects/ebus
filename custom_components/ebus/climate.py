@@ -6,7 +6,9 @@ manual heating: one thermostat per zone, with the HVAC mode from the zone's
 operating mode (off -> OFF, auto -> AUTO, others -> HEAT; any further value is
 a preset). It shows the setpoint in effect now (none while off); a new one is
 the manual setpoint while heating manually, and a quick veto (a temporary
-override, as the controller's own app does) in automatic mode. Presets set
+override, as the controller's own app does) in automatic mode; without a quick
+veto it is the setpoint the zone has, unless that one applies to manual heating
+only (VRC 430): then automatic mode takes none. Presets set
 and end an away period (from today; ended as a period that has passed) and
 airing; the preset shows what the zone's state (zone_state.py) tells. After a
 change the setpoint is read at once and again a few seconds later, once the
@@ -167,9 +169,10 @@ class EbusZoneClimate(EbusSettlingEntity, ClimateEntity):
 
     @property
     def supported_features(self) -> ClimateEntityFeature:
-        """While airing the heating is off: no setpoint to show or to set."""
+        """While airing the heating is off: no setpoint to show or to set; nor
+        in automatic mode when the setpoint is the one of manual heating only."""
         features = self._attr_supported_features
-        if self._state() == AIRING:
+        if self._state() == AIRING or self._setpoint_idle():
             features &= ~ClimateEntityFeature.TARGET_TEMPERATURE
         return features
 
@@ -206,6 +209,17 @@ class EbusZoneClimate(EbusSettlingEntity, ClimateEntity):
     def _state(self) -> str | None:
         return zone_state(self._data(), self._zone, dt_util.now())
 
+    def _can_veto(self) -> bool:
+        zone = self._zone
+        return (zone.veto_temp is not None and zone.veto_duration is not None
+                and zone.special_write is not None and bool(zone.special_values.get("veto")))
+
+    def _setpoint_idle(self) -> bool:
+        """In automatic mode a new setpoint has no effect: the zone's setpoint
+        is the one of manual heating only and no quick veto can override."""
+        return (self._zone.target_manual_only and self.hvac_mode is HVACMode.AUTO
+                and not self._can_veto())
+
     async def async_set_temperature(self, **kwargs: Any) -> None:
         temp = kwargs.get(ATTR_TEMPERATURE)
         if temp is not None and self._state() == AIRING:  # before anything is switched
@@ -216,6 +230,10 @@ class EbusZoneClimate(EbusSettlingEntity, ClimateEntity):
             await self.async_set_hvac_mode(mode)
         if temp is None:
             return
+        if self._setpoint_idle():
+            raise ServiceValidationError(
+                f"eBUS zone {self._zone.n}: the setpoint applies to manual heating only; "
+                "the time program holds its own")
         zone = self._zone
         veto = zone.special_values.get("veto")
         if (self.hvac_mode is HVACMode.AUTO and zone.veto_temp is not None

@@ -2581,7 +2581,8 @@
             "state": {
               "none": "None",
               "away": "Away",
-              "ventilation": "Airing"
+              "ventilation": "Airing",
+              "night": "Setback"
             }
           }
         }

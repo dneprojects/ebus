@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.31
+
+- Thermostat for the heating circuit of VRC 470/450/370 and VRC 430/392 controllers (room temperature from the controller's own sensor); a VRC 430 takes a new setpoint only while heating manually (aioebus 0.7.26)
+
 ## 0.7.30
 
 - Hot water and heating zones for more controllers whose definitions come from ebusd's online files: the VRC 700 family like the sensoCOMFORT; hot water of VRC 470/450/370 (mode shown only), VRC 430/392 and geoTHERM heat pumps (setpoint shown only) (aioebus 0.7.25)
