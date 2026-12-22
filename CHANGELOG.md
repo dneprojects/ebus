@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.32
+
+- Each own telegram goes onto the bus without gaps between its bytes, however busy Home Assistant is (aioebus 0.7.27)
+
 ## 0.7.31
 
 - Thermostat for the heating circuit of VRC 470/450/370 and VRC 430/392 controllers (room temperature from the controller's own sensor); a VRC 430 takes a new setpoint only while heating manually (aioebus 0.7.26)
