@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.34
+
+- Diagnostics: how long each own byte takes from sending to its echo on the bus (`echo_timing`: mean, longest, how often over 20 ms, the latest slow ones) (aioebus 0.7.29)
+
 ## 0.7.33
 
 - Fix: the eBUS Adapter Shield C6 restarted over and over since 0.7.32; own telegrams go out byte by byte again (aioebus 0.7.28)

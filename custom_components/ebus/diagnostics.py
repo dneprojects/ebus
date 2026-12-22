@@ -43,6 +43,10 @@ async def async_get_config_entry_diagnostics(
         # telegrams (the devices' and ours) whose acknowledgment failed, the latest last
         "ack_faults": ([f.as_dict() for f in coordinator.engine.ack_faults]
                        if coordinator.engine else []),
+        # time from each own byte sent to its echo: ~4.2 ms on the bus, the rest
+        # is network and host, i.e. a gap inside our telegram
+        "echo_timing": (coordinator.engine.echo_timing.as_dict()
+                        if coordinator.engine else None),
         "counts": {
             "devices": len(coordinator.devices),
             "read_registers": len(coordinator.read_messages),

@@ -331,5 +331,6 @@ async def test_diagnostics_show_the_bus_without_secrets(hass: HomeAssistant):
         assert diag["devices"] == {"0x08": {"ident": "HMU00", "manufacturer": "Vaillant",
                                             "sw": "0902", "hw": "5103"}}
         assert diag["counts"]["devices"] == 1 and diag["counts"]["read_registers"] > 0
+        assert diag["echo_timing"]["count"] == 0 and diag["echo_timing"]["slow_ms"] == 20.0
         assert _IDENT.serial not in str(diag)
         assert await hass.config_entries.async_unload(entry.entry_id)
