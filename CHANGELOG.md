@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.33
+
+- Fix: the eBUS Adapter Shield C6 restarted over and over since 0.7.32; own telegrams go out byte by byte again (aioebus 0.7.28)
+
 ## 0.7.32
 
 - Each own telegram goes onto the bus without gaps between its bytes, however busy Home Assistant is (aioebus 0.7.27)
