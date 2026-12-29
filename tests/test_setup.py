@@ -204,7 +204,7 @@ async def test_values_of_a_device_silent_too_long_become_unavailable(hass: HomeA
     assert sensor.available
     coord.engine.heard[0x08] = now - 1000  # silent again while the link is fine
     assert not sensor.available and not coord.bus_stale
-    assert not coord.device_silent("adapter") and not coord.device_silent("26")
+    assert not coord.device_silent(0xFE) and not coord.device_silent(0x26)
 
 
 async def test_a_lost_link_marks_the_outage_once(hass: HomeAssistant):

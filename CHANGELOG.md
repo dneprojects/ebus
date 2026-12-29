@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.35
+
+- Fix: Home Assistant 2026.12 stood still for several seconds at every update (once a minute) and at the start
+
 ## 0.7.34
 
 - Diagnostics: how long each own byte takes from sending to its echo on the bus (`echo_timing`: mean, longest, how often over 20 ms, the latest slow ones) (aioebus 0.7.29)

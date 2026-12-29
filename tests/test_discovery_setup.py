@@ -5,7 +5,7 @@ skipped where Home Assistant is not installed). The discovery itself (scan,
 identification, duplicates) is aioebus's and tested there."""
 import asyncio
 import logging
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
 import pytest
 
@@ -21,6 +21,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.ebus import _remove_orphaned_stores, async_remove_entry
 from custom_components.ebus.const import CONF_DEEP_SCAN, DOMAIN
 from custom_components.ebus.coordinator import EbusCoordinator
+from custom_components.ebus.entity import EbusBusEntity
 
 _HMU = ScanResult(0xB5, "Vaillant", "HMU00", "0902", "5103", 902, 5103)
 _GW = ScanResult(0xB5, "Vaillant", "NETX3", "0130", "0404", 130, 404)
@@ -132,8 +133,10 @@ async def test_full_setup_uses_current_registry_apis(hass: HomeAssistant, caplog
     coord = entry.runtime_data
     hmu = devices.async_get_device_by_identifier((DOMAIN, "08"), entry.entry_id)
     assert hmu is not None and hmu.via_device_id == coord.adapter_device_id
-    assert "via_device" not in coord.device_info(0x08)  # the deprecated key
-    assert coord.device_info(0x08)["via_device_id"] == coord.adapter_device_id
+    info = coord.device_info(0x08)
+    info = info.as_dict() if hasattr(info, "as_dict") else info  # a dict in older versions
+    assert "via_device" not in info  # the deprecated key
+    assert info["via_device_id"] == coord.adapter_device_id
     deprecated.assert_not_called()
     from homeassistant.helpers import entity_registry as er
     ents = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
@@ -333,4 +336,26 @@ async def test_diagnostics_show_the_bus_without_secrets(hass: HomeAssistant):
         assert diag["counts"]["devices"] == 1 and diag["counts"]["read_registers"] > 0
         assert diag["echo_timing"]["count"] == 0 and diag["echo_timing"]["slow_ms"] == 20.0
         assert _IDENT.serial not in str(diag)
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_updates_do_not_read_the_device_info_as_a_dict(hass: HomeAssistant):
+    # Home Assistant 2026.12 walks every loaded module at each such access
+    # (~10 ms): asked per entity and update, it stood still for seconds
+    entry = MockConfigEntry(domain=DOMAIN, data={"host": "1.2.3.4", "port": 9999},
+                            version=1, minor_version=7)
+    entry.add_to_hass(hass)
+    p1, p2, p3, p4 = _setup_patches(_idle_link(), _found({0x08: (_HMU, _IDENT)}),
+                                    AsyncMock(return_value={}))
+    with p1, p2, p3, p4, patch("homeassistant.helpers.device_registry."
+                               "_report_deprecated_mapping_use", create=True) as reported:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        await entry.runtime_data.async_refresh()
+        reported.assert_not_called()
+        # nor at all while telling whether an entity is available (any version)
+        entity = next(cb.__self__ for cb, _ in entry.runtime_data._listeners.values()
+                      if isinstance(getattr(cb, "__self__", None), EbusBusEntity))
+        with patch.object(type(entity), "device_info", PropertyMock(side_effect=AssertionError)):
+            assert entity.available in (True, False)
         assert await hass.config_entries.async_unload(entry.entry_id)

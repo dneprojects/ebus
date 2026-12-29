@@ -198,15 +198,11 @@ class EbusCoordinator(DataUpdateCoordinator[EbusCache]):
         down = self._link_down_since
         return down is not None and time.monotonic() - down > _STALE_AFTER
 
-    def device_silent(self, ident: str) -> bool:
-        """A bus device (by its address, e.g. "15") has given no sign for too long
-        while the link is fine: its last values no longer count as current."""
-        try:
-            zz = int(ident, 16)
-        except ValueError:
-            return False
+    def device_silent(self, zz: int) -> bool:
+        """A bus device (by its address) has given no sign for too long while the
+        link is fine: its last values no longer count as current."""
         if self.engine is None or zz not in self.devices:
-            return False  # the adapter, broadcasts
+            return False  # broadcasts (they belong to the adapter)
         heard = self.engine.heard.get(zz)
         last = self._started if heard is None else max(heard, self._started)
         return time.monotonic() - last > max(_SILENT_AFTER, 3.0 * float(self._base_interval))

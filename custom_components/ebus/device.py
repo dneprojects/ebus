@@ -3,7 +3,7 @@ their device info and the registry housekeeping around them."""
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, cast
 
 from aioebus import __version__ as AIOEBUS_VERSION
 from aioebus.catalog import Definition
@@ -72,7 +72,7 @@ def device_info(zz: int, scan: ScanResult | None, definition: Definition | None,
     # the adapter (the bus itself); everything else hangs off the adapter
     if zz == BROADCAST:
         return adapter_device_info()
-    info = DeviceInfo(
+    return DeviceInfo(
         identifiers={(DOMAIN, f"{zz:02x}")},
         name=device_name(scan, definition) if scan else f"eBUS {zz:#04x}",
         manufacturer=scan.manufacturer if scan else None,
@@ -80,10 +80,9 @@ def device_info(zz: int, scan: ScanResult | None, definition: Definition | None,
         model=device_model(scan, definition) if scan else None,
         sw_version=scan.sw if scan else None,
         hw_version=scan.hw if scan else None,
+        # set before any entity exists (the adapter is registered first)
+        via_device_id=cast(str, adapter_device_id),
     )
-    if adapter_device_id is not None:
-        info["via_device_id"] = adapter_device_id
-    return info
 
 
 def register_adapter(hass: HomeAssistant, entry_id: str, host: str,

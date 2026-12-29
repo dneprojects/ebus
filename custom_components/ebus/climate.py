@@ -103,7 +103,7 @@ class EbusZoneClimate(EbusSettlingEntity, ClimateEntity):
         if zone.target_bounds is not None:  # the setpoint register's own range
             (self._attr_min_temp, self._attr_max_temp,
              self._attr_target_temperature_step) = zone.target_bounds
-        self._attr_device_info = coordinator.device_info(zz)
+        self._set_device(zz)
 
         labels = _enum_labels(zone.mode_read) or _enum_labels(zone.mode_write)
         self._off = zone.modes.get("off")

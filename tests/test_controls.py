@@ -214,7 +214,7 @@ async def test_a_register_sent_elsewhere_stays_on_its_device(hass: HomeAssistant
     msg = next(m for m in coord.read_messages if m.name == "HwcTemp")
     assert msg.zz == "25"
     ent = sensor.EbusSensor(coord, values_of(msg)[0])
-    assert ent.device_info["identifiers"] == {(DOMAIN, "08")}
+    assert ent.device_info == coord.device_info(0x08) != coord.device_info(0x25)
 
 
 async def test_values_show_at_most_two_decimals(hass: HomeAssistant, tmp_path):

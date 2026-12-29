@@ -48,7 +48,7 @@ class EbusNumber(EbusBusEntity, NumberEntity):
         self._unit = field.unit
         if field.unit:
             self._attr_native_unit_of_measurement = field.unit
-        self._attr_device_info = coordinator.device_info(zz)
+        self._set_device(zz)
 
     @property
     def native_value(self) -> float | None:

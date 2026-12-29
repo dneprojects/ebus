@@ -40,7 +40,7 @@ class EbusSelect(EbusBusEntity, SelectEntity):
             self._attr_entity_category = EntityCategory.CONFIG
             self._attr_entity_registry_enabled_default = False
         self._attr_options = options_of(field)
-        self._attr_device_info = coordinator.device_info(zz)
+        self._set_device(zz)
 
     @property
     def current_option(self) -> str | None:

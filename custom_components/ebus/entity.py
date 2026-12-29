@@ -10,7 +10,6 @@ from homeassistant.core import HassJob, callback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
 from .coordinator import EbusCoordinator
 
 # seconds until a controller has recalculated what a change set in effect
@@ -23,17 +22,18 @@ class EbusBusEntity(CoordinatorEntity[EbusCoordinator]):
     its device has given no sign for too long (EbusCoordinator.device_silent)."""
 
     _attr_has_entity_name = True
+    _device_zz: int  # the bus address of the device it belongs to
+
+    def _set_device(self, zz: int) -> None:
+        """Attach the entity to the device at this bus address."""
+        self._device_zz = zz
+        self._attr_device_info = self.coordinator.device_info(zz)
 
     @property
     def available(self) -> bool:
+        # evaluated for every entity at every update: keep it cheap
         return (super().available and not self.coordinator.bus_stale
-                and not self._device_silent())
-
-    def _device_silent(self) -> bool:
-        info = self.device_info
-        idents = info.get("identifiers", set()) if info else set()
-        return any(domain == DOMAIN and self.coordinator.device_silent(ident)
-                   for domain, ident in idents)
+                and not self.coordinator.device_silent(self._device_zz))
 
 
 class EbusSettlingEntity(EbusBusEntity):

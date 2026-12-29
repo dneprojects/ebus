@@ -286,7 +286,7 @@ class EbusSensor(EbusBusEntity, SensorEntity):
                     state = SensorStateClass.TOTAL
                 self._attr_state_class = state
 
-        self._attr_device_info = coordinator.device_info(zz)
+        self._set_device(zz)
 
     @property
     def native_value(self) -> StateType:
@@ -320,7 +320,7 @@ class EbusZoneStateSensor(EbusBusEntity, SensorEntity):
         self._zone = zone
         self._attr_translation_placeholders = {"n": str(zone.n)}
         self._attr_unique_id = zone_state_uid(coordinator.uid_prefix, zone.zz, zone.n)
-        self._attr_device_info = coordinator.device_info(int(zone.zz, 16))
+        self._set_device(int(zone.zz, 16))
 
     @property
     def native_value(self) -> StateType:
@@ -340,7 +340,7 @@ class EbusCopSensor(EbusBusEntity, SensorEntity):
         self._heat = values_of(heat)[0].cache_key
         self._power = values_of(power)[0].cache_key
         self._attr_unique_id = cop_uid(coordinator.uid_prefix, f"{address:02x}")
-        self._attr_device_info = coordinator.device_info(address)
+        self._set_device(address)
 
     @property
     def native_value(self) -> StateType:

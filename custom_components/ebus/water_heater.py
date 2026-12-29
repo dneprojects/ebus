@@ -71,7 +71,7 @@ class EbusHotWater(EbusSettlingEntity, WaterHeaterEntity):
         super().__init__(coordinator)
         self._water = water
         self._attr_unique_id = hot_water_uid(coordinator.uid_prefix, water.zz)
-        self._attr_device_info = coordinator.device_info(int(water.zz, 16))
+        self._set_device(int(water.zz, 16))
         if water.target_bounds is not None:
             self._attr_min_temp, self._attr_max_temp, step = water.target_bounds
             self._attr_target_temperature_step = step
